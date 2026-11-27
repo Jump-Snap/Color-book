@@ -17,18 +17,25 @@ if(typeof fbq==='function'){fbq('track','Lead');fbq('track','Purchase',{value:co
 }catch(err){statusText.textContent='لم نتلقَّ تأكيد تسجيل الطلب. بياناتك ما زالت موجودة؛ يمكنك المحاولة مجددًا بنفس رقم الطلب أو التواصل معنا على واتساب.';link.href=wa;link.hidden=false;}finally{link.href=wa;link.hidden=false;busy=false;button.disabled=false;button.textContent='تأكيد البيانات والمتابعة على واتساب ←';location.assign(wa);}});
 summary();
 // Shuffle both galleries on each visit; remember only the previous first media ID.
-document.querySelectorAll('.media-rail').forEach(rail=>{
+const resetGalleryStart=rail=>{rail.scrollTo({left:0,behavior:'instant'});rail.dispatchEvent(new Event('scroll'));};
+const shuffleGalleries=()=>document.querySelectorAll('.media-rail').forEach(rail=>{
+ rail.style.scrollSnapType='none';
  const items=[...rail.children],key='jumpsnap-first-'+rail.id;let previous=null;
  try{previous=localStorage.getItem(key);}catch{}
  const mediaId=el=>el.querySelector('source')?.getAttribute('src')||el.querySelector('img')?.getAttribute('src');
  for(let i=items.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[items[i],items[j]]=[items[j],items[i]];}
  if(items.length>1&&mediaId(items[0])===previous){const j=1+Math.floor(Math.random()*(items.length-1));[items[0],items[j]]=[items[j],items[0]];}
- rail.replaceChildren(...items);try{localStorage.setItem(key,mediaId(items[0]));}catch{}
+ rail.querySelectorAll('video').forEach(v=>v.pause());
+ rail.replaceChildren(...items);resetGalleryStart(rail);
+ requestAnimationFrame(()=>{resetGalleryStart(rail);requestAnimationFrame(()=>{resetGalleryStart(rail);rail.style.scrollSnapType='';});});
+ try{localStorage.setItem(key,mediaId(items[0]));}catch{}
 });
+shuffleGalleries();
+window.addEventListener('pageshow',e=>{if(e.persisted)shuffleGalleries();else document.querySelectorAll('.media-rail').forEach(resetGalleryStart);});
 document.querySelectorAll('.media-rail').forEach(rail=>{
- const kind=rail.id.replace('-rail',''),items=[...rail.children],count=document.getElementById(kind+'-count');let active=0,scrollTimer;
- const update=()=>{const edge=rail.getBoundingClientRect().right;active=items.reduce((best,el,i)=>Math.abs(el.getBoundingClientRect().right-edge)<Math.abs(items[best].getBoundingClientRect().right-edge)?i:best,0);count.textContent=num(active+1)+' / '+num(items.length);items.forEach((el,i)=>{if(i!==active)el.querySelector('video')?.pause();});};
- const go=step=>{const visible=Math.max(1,Math.floor((rail.clientWidth+22)/(items[0].getBoundingClientRect().width+22)));const positions=items.length-visible+1;active=(active+step+positions)%positions;items[active].scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'nearest',inline:'start'});setTimeout(update,400);};
+ const kind=rail.id.replace('-rail',''),count=document.getElementById(kind+'-count');let active=0,scrollTimer;
+ const update=()=>{const items=[...rail.children],edge=rail.getBoundingClientRect().right;active=items.reduce((best,el,i)=>Math.abs(el.getBoundingClientRect().right-edge)<Math.abs(items[best].getBoundingClientRect().right-edge)?i:best,0);count.textContent=num(active+1)+' / '+num(items.length);items.forEach((el,i)=>{if(i!==active)el.querySelector('video')?.pause();});};
+ const go=step=>{const items=[...rail.children],visible=Math.max(1,Math.floor((rail.clientWidth+22)/(items[0].getBoundingClientRect().width+22)));const positions=items.length-visible+1;active=(active+step+positions)%positions;items[active].scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'nearest',inline:'start'});setTimeout(update,400);};
  document.querySelectorAll('[data-rail="'+kind+'"]').forEach(btn=>btn.addEventListener('click',()=>go(Number(btn.dataset.step))));
  rail.addEventListener('keydown',e=>{if(e.target!==rail)return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();go(e.key==='ArrowLeft'?1:-1);}});
  rail.addEventListener('scroll',()=>{clearTimeout(scrollTimer);scrollTimer=setTimeout(update,120);},{passive:true});
